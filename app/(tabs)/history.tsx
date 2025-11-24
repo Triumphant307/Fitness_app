@@ -3,12 +3,14 @@ import {
   View,
   Text,
   StyleSheet,
-  SafeAreaView,
   FlatList,
   ActivityIndicator,
+  RefreshControl,
+  ScrollView,
 } from 'react-native';
 import { Heart, Dumbbell, Flower2, Wind, Calendar } from 'lucide-react-native';
 import { supabase, Workout } from '@/lib/supabase';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const workoutIcons: Record<string, any> = {
   cardio: Heart,
@@ -27,6 +29,7 @@ const workoutColors: Record<string, string> = {
 export default function HistoryScreen() {
   const [workouts, setWorkouts] = useState<Workout[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [todayCount, setTodayCount] = useState(0);
 
   useEffect(() => {
@@ -34,11 +37,14 @@ export default function HistoryScreen() {
   }, []);
 
   const fetchWorkouts = async () => {
+    setIsLoading(true);
     try {
       const { data, error } = await supabase
-        .from('workouts')
+        .from('Fitness_Table')
         .select('*')
         .order('completed_at', { ascending: false });
+
+      console.log('fetchWorkouts response:', { data, error });
 
       if (error) throw error;
 
@@ -51,8 +57,48 @@ export default function HistoryScreen() {
       setTodayCount(todayWorkouts.length);
     } catch (error) {
       console.error('Error fetching workouts:', error);
+      try {
+        alert(
+          error instanceof Error ? error.message : 'Error fetching workouts'
+        );
+      } catch (e) {
+        // ignore (some platforms may not support alert)
+      }
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const onRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      const { data, error } = await supabase
+        .from('Fitness_Table')
+        .select('*')
+        .order('completed_at', { ascending: false });
+
+      console.log('Refresh response:', { data, error });
+
+      if (error) throw error;
+
+      setWorkouts(data || []);
+
+      const today = new Date().toDateString();
+      const todayWorkouts = (data || []).filter(
+        (w) => new Date(w.completed_at).toDateString() === today
+      );
+      setTodayCount(todayWorkouts.length);
+    } catch (error) {
+      console.error('Error refreshing workouts:', error);
+      try {
+        alert(
+          error instanceof Error ? error.message : 'Error refreshing workouts'
+        );
+      } catch (e) {
+        // ignore
+      }
+    } finally {
+      setIsRefreshing(false);
     }
   };
 
@@ -88,7 +134,12 @@ export default function HistoryScreen() {
 
     return (
       <View style={styles.workoutItem}>
-        <View style={[styles.workoutIconContainer, { backgroundColor: `${color}15` }]}>
+        <View
+          style={[
+            styles.workoutIconContainer,
+            { backgroundColor: `${color}15` },
+          ]}
+        >
           <Icon size={28} color={color} />
         </View>
         <View style={styles.workoutDetails}>
@@ -96,7 +147,9 @@ export default function HistoryScreen() {
           <View style={styles.workoutMeta}>
             <Text style={styles.workoutMetaText}>{item.duration} min</Text>
             <View style={styles.dot} />
-            <Text style={styles.workoutMetaText}>{formatTime(item.completed_at)}</Text>
+            <Text style={styles.workoutMetaText}>
+              {formatTime(item.completed_at)}
+            </Text>
           </View>
         </View>
         <Text style={styles.workoutDate}>{formatDate(item.completed_at)}</Text>
@@ -115,39 +168,52 @@ export default function HistoryScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.content}>
-        <View style={styles.header}>
-          <Text style={styles.title}>Workout History</Text>
-          <View style={styles.todayBadge}>
-            <Calendar size={16} color="#10b981" />
-            <Text style={styles.todayText}>
-              {todayCount} {todayCount === 1 ? 'workout' : 'workouts'} today
-            </Text>
-          </View>
-        </View>
-
-        {workouts.length === 0 ? (
-          <View style={styles.emptyContainer}>
-            <View style={styles.emptyIconContainer}>
-              <Dumbbell size={64} color="#d1d5db" />
+    <>
+      <SafeAreaView style={styles.container}>
+        <FlatList
+          data={workouts}
+          renderItem={renderWorkoutItem}
+          keyExtractor={(item) => String(item.id)}
+          contentContainerStyle={styles.listContainer}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={onRefresh}
+              colors={['#10b981']}
+              tintColor="#10b981"
+              title="Pull to refresh"
+              titleColor="#6b7280"
+            />
+          }
+          ListHeaderComponent={
+            <View style={styles.content}>
+              <View style={styles.header}>
+                <Text style={styles.title}>Workout History</Text>
+                <View style={styles.todayBadge}>
+                  <Calendar size={16} color="#10b981" />
+                  <Text style={styles.todayText}>
+                    {todayCount} {todayCount === 1 ? 'workout' : 'workouts'}{' '}
+                    today
+                  </Text>
+                </View>
+              </View>
             </View>
-            <Text style={styles.emptyTitle}>No workouts yet</Text>
-            <Text style={styles.emptySubtitle}>
-              Complete your first workout to see it here
-            </Text>
-          </View>
-        ) : (
-          <FlatList
-            data={workouts}
-            renderItem={renderWorkoutItem}
-            keyExtractor={(item) => item.id}
-            contentContainerStyle={styles.listContainer}
-            showsVerticalScrollIndicator={false}
-          />
-        )}
-      </View>
-    </SafeAreaView>
+          }
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <View style={styles.emptyIconContainer}>
+                <Dumbbell size={64} color="#d1d5db" />
+              </View>
+              <Text style={styles.emptyTitle}>No workouts yet</Text>
+              <Text style={styles.emptySubtitle}>
+                Complete your first workout to see it here
+              </Text>
+            </View>
+          }
+        />
+      </SafeAreaView>
+    </>
   );
 }
 
@@ -155,6 +221,8 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f9fafb',
+    padding: 20,
+    paddingBottom: 90,
   },
   content: {
     flex: 1,

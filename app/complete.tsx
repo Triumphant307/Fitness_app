@@ -4,12 +4,12 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  SafeAreaView,
   ActivityIndicator,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Check, Home } from 'lucide-react-native';
 import { supabase } from '@/lib/supabase';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 export default function CompleteScreen() {
   const router = useRouter();
@@ -21,7 +21,15 @@ export default function CompleteScreen() {
   const handleSaveWorkout = async () => {
     setIsLoading(true);
     try {
-      const { error } = await supabase.from('workouts').insert({
+      // Try to get user ID
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      const userId = user?.id ?? null; // null if not logged in
+
+      // Insert workout
+      const { error } = await supabase.from('Fitness_Table').insert({
+        user_id: userId,
         workout_type: (workoutName as string).toLowerCase(),
         workout_name: workoutName as string,
         duration: Number(duration),
@@ -36,7 +44,11 @@ export default function CompleteScreen() {
       }, 1500);
     } catch (error) {
       console.error('Error saving workout:', error);
-      alert('Failed to save workout. Please try again.');
+      alert(
+        error instanceof Error
+          ? error.message
+          : 'Failed to save workout. Please try again.'
+      );
     } finally {
       setIsLoading(false);
     }
@@ -46,7 +58,9 @@ export default function CompleteScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: `${color}08` }]}>
       <View style={styles.content}>
         <View style={[styles.iconContainer, { backgroundColor: `${color}20` }]}>
-          <View style={[styles.iconCircle, { backgroundColor: color as string }]}>
+          <View
+            style={[styles.iconCircle, { backgroundColor: color as string }]}
+          >
             <Check size={64} color="#ffffff" strokeWidth={3} />
           </View>
         </View>
@@ -71,10 +85,15 @@ export default function CompleteScreen() {
         ) : (
           <View style={styles.actions}>
             <TouchableOpacity
-              style={[styles.button, styles.primaryButton, { backgroundColor: color as string }]}
+              style={[
+                styles.button,
+                styles.primaryButton,
+                { backgroundColor: color as string },
+              ]}
               onPress={handleSaveWorkout}
               disabled={isLoading}
-              activeOpacity={0.8}>
+              activeOpacity={0.8}
+            >
               {isLoading ? (
                 <ActivityIndicator color="#ffffff" />
               ) : (
@@ -85,7 +104,8 @@ export default function CompleteScreen() {
             <TouchableOpacity
               style={[styles.button, styles.secondaryButton]}
               onPress={() => router.replace('/(tabs)')}
-              activeOpacity={0.7}>
+              activeOpacity={0.7}
+            >
               <Home size={20} color="#6b7280" />
               <Text style={styles.secondaryButtonText}>Go Home</Text>
             </TouchableOpacity>

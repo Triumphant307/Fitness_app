@@ -4,11 +4,12 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  SafeAreaView,
   Animated,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Play, Pause, RotateCcw, Check, X } from 'lucide-react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
 
 export default function TimerScreen() {
   const router = useRouter();
